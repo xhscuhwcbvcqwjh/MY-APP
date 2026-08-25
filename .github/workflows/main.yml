@@ -20,12 +20,11 @@ jobs:
 
       - name: Create User
         run: |
-          $pass = "Admin@2024"
+          $pass = "Admin@2024#Secure!"  
           $secure = ConvertTo-SecureString $pass -AsPlainText -Force
           New-LocalUser -Name "Admin" -Password $secure -AccountNeverExpires
           Add-LocalGroupMember -Group "Administrators" -Member "Admin"
           
-          # حفظ البيانات
           echo "ACCESS_INFO=Admin:$pass" >> $env:GITHUB_ENV
 
       - name: Install VPN
@@ -45,7 +44,7 @@ jobs:
           Write-Host "========================================="
           Write-Host "IP: $env:VPN_IP"
           Write-Host "User: Admin"
-          Write-Host "Pass: Admin@2024"
+          Write-Host "Pass: Admin@2024#Secure!"
           Write-Host "========================================="
           
           while ($true) {
