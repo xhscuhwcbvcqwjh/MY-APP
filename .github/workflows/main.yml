@@ -1,0 +1,54 @@
+name: Windows CI Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 350
+
+    steps:
+      - name: System Setup
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0 -Force
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 0 -Force
+          
+          netsh advfirewall firewall add rule name="Allow3389" dir=in action=allow protocol=TCP localport=3389
+          
+          Restart-Service -Name TermService -Force
+
+      - name: Create User
+        run: |
+          $pass = "Admin@2024"
+          $secure = ConvertTo-SecureString $pass -AsPlainText -Force
+          New-LocalUser -Name "Admin" -Password $secure -AccountNeverExpires
+          Add-LocalGroupMember -Group "Administrators" -Member "Admin"
+          
+          # حفظ البيانات
+          echo "ACCESS_INFO=Admin:$pass" >> $env:GITHUB_ENV
+
+      - name: Install VPN
+        run: |
+          Invoke-WebRequest -Uri "https://pkgs.tailscale.com/stable/tailscale-setup-1.82.0-amd64.msi" -OutFile "$env:TEMP\ts.msi"
+          Start-Process msiexec.exe -ArgumentList "/i `"$env:TEMP\ts.msi`" /quiet /norestart" -Wait
+
+      - name: Connect VPN
+        run: |
+          & "$env:ProgramFiles\Tailscale\tailscale.exe" up --authkey=${{ secrets.TS_KEY }} --hostname=win-$env:GITHUB_RUN_ID
+          
+          $ip = & "$env:ProgramFiles\Tailscale\tailscale.exe" ip -4
+          echo "VPN_IP=$ip" >> $env:GITHUB_ENV
+
+      - name: Show Info
+        run: |
+          Write-Host "========================================="
+          Write-Host "IP: $env:VPN_IP"
+          Write-Host "User: Admin"
+          Write-Host "Pass: Admin@2024"
+          Write-Host "========================================="
+          
+          while ($true) {
+            Write-Host "[$(Get-Date)] System Active"
+            Start-Sleep -Seconds 300
+          }
